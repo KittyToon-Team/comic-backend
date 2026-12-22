@@ -15,6 +15,8 @@ public interface ChapterRepository extends JpaRepository<Chapter, Integer> {
 
     boolean existsByStory_IdAndChapterNumber(Integer storyId, BigDecimal chapterNumber);
 
+    boolean existsByStory_IdAndChapterNumberAndIdNot(Integer storyId, BigDecimal chapterNumber, Integer id);
+
     Optional<Chapter> findFirstByStory_IdAndChapterNumberLessThanOrderByChapterNumberDesc(
             Integer storyId, BigDecimal chapterNumber);
 
