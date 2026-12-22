@@ -46,6 +46,21 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
             END
             """);
 
+        execute("""
+            IF COL_LENGTH(N'dbo.Chapters', N'view_count') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Chapters ADD view_count INT NOT NULL
+                    CONSTRAINT DF_Chapters_view_count DEFAULT (0) WITH VALUES;
+            END
+            """);
+
+        execute("""
+            IF COL_LENGTH(N'dbo.Chapters', N'created_at') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Chapters ADD created_at DATETIME2 NULL;
+            END
+            """);
+
         createWalletTables();
     }
 
