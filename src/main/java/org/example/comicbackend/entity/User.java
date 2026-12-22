@@ -48,6 +48,9 @@ public class User {
     @Column(name = "is_locked", columnDefinition = "boolean default false")
     private Boolean isLocked = false;
 
+    @Column(name = "points", nullable = false)
+    private Integer points = 0;
+
     @JsonIgnore
     @OneToMany(mappedBy = "user")
     private List<Comment> comments;

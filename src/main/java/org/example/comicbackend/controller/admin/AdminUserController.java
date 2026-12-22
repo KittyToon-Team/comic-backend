@@ -1,8 +1,11 @@
 package org.example.comicbackend.controller.admin;
 
+import org.example.comicbackend.controller.dto.AdminAdjustPointsRequest;
+import org.example.comicbackend.controller.dto.AdminAdjustPointsResponse;
 import org.example.comicbackend.controller.dto.UpdateRoleRequest;
 import org.example.comicbackend.entity.User;
 import org.example.comicbackend.repository.UserRepository;
+import org.example.comicbackend.service.WalletService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,9 +25,11 @@ public class AdminUserController {
     private static final String SUPER_ADMIN_USERNAME = "admin";
 
     private final UserRepository userRepository;
+    private final WalletService walletService;
 
-    public AdminUserController(UserRepository userRepository) {
+    public AdminUserController(UserRepository userRepository, WalletService walletService) {
         this.userRepository = userRepository;
+        this.walletService = walletService;
     }
 
     /**
@@ -98,5 +103,17 @@ public class AdminUserController {
         
         String status = user.getIsLocked() ? "đã bị khóa" : "đã được mở khóa";
         return ResponseEntity.ok(Map.of("message", "Tài khoản " + user.getUsername() + " " + status + "!", "isLocked", user.getIsLocked()));
+    }
+
+    @PostMapping("/{id}/points")
+    public ResponseEntity<AdminAdjustPointsResponse> adjustPoints(
+            @PathVariable Integer id,
+            @RequestBody AdminAdjustPointsRequest request) {
+        AdminAdjustPointsResponse response = walletService.adjustPointsByAdmin(
+                id,
+                request != null ? request.getAmount() : null,
+                request != null ? request.getNote() : null
+        );
+        return ResponseEntity.ok(response);
     }
 }

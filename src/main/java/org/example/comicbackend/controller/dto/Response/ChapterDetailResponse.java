@@ -17,6 +17,8 @@ public class ChapterDetailResponse {
     private BigDecimal chapterNumber;
     private String title;
     private Integer accessType;
+    private Integer price;
+    private boolean unlocked;
     private Integer viewCount;
     private boolean hasAccess;
     private String message;

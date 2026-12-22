@@ -33,6 +33,9 @@ public class Chapter {
     @Column(name = "access_type")
     private Integer accessType;
 
+    @Column(name = "price", nullable = false)
+    private Integer price = 0;
+
     @Column(name = "view_count")
     private Integer viewCount;
 

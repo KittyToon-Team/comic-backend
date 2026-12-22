@@ -1,5 +1,6 @@
 package org.example.comicbackend.config;
 
+import org.example.comicbackend.exception.PaymentRequiredException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -13,6 +14,30 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(PaymentRequiredException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentRequiredException(PaymentRequiredException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", HttpStatus.PAYMENT_REQUIRED.value());
+        body.put("error", "Payment Required");
+        body.put("message", ex.getMessage());
+        body.put("chapterId", ex.getChapterId());
+        body.put("price", ex.getPrice());
+        body.put("currentPoints", ex.getCurrentPoints());
+        if (ex.getStoryId() != null) {
+            body.put("storyId", ex.getStoryId());
+        }
+        if (ex.getStoryTitle() != null) {
+            body.put("storyTitle", ex.getStoryTitle());
+        }
+        if (ex.getChapterNumber() != null) {
+            body.put("chapterNumber", ex.getChapterNumber());
+        }
+        if (ex.getChapterTitle() != null) {
+            body.put("chapterTitle", ex.getChapterTitle());
+        }
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(body);
+    }
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatusException(ResponseStatusException ex) {

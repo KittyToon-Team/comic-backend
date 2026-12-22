@@ -36,7 +36,16 @@ public class AdminChapterController {
         Integer storyId = (Integer) payload.get("storyId");
         Double chapterNumber = Double.parseDouble(payload.get("chapterNumber").toString());
         String title = (String) payload.get("title");
-        Integer accessType = (Integer) payload.get("accessType");
+        Integer accessType = payload.get("accessType") != null ? Integer.parseInt(payload.get("accessType").toString()) : 0;
+        Integer price = parsePrice(payload.get("price"));
+        if (price < 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá chương (point) không được âm!"));
+        }
+        if (price > 0) {
+            accessType = 2;
+        } else if (accessType == 2) {
+            accessType = 0;
+        }
         List<String> imageUrls = (List<String>) payload.get("imageUrls");
 
         if (chapterRepository.existsByStory_IdAndChapterNumber(storyId, java.math.BigDecimal.valueOf(chapterNumber))) {
@@ -49,7 +58,8 @@ public class AdminChapterController {
         chapter.setStory(story);
         chapter.setChapterNumber(java.math.BigDecimal.valueOf(chapterNumber));
         chapter.setTitle(title);
-        chapter.setAccessType(accessType != null ? accessType : 0);
+        chapter.setAccessType(accessType);
+        chapter.setPrice(price);
         chapter.setViewCount(0);
         chapter.setCreatedAt(LocalDateTime.now());
         Chapter savedChapter = chapterRepository.save(chapter);
@@ -77,6 +87,7 @@ public class AdminChapterController {
         result.put("chapterNumber", chapter.getChapterNumber());
         result.put("title", chapter.getTitle());
         result.put("accessType", chapter.getAccessType());
+        result.put("price", chapter.getPrice() != null ? chapter.getPrice() : 0);
         result.put("story", Map.of("id", chapter.getStory().getId()));
 
         List<ChapterImage> images = chapterImageRepository.findByChapterIdOrderByImageOrderAsc(id);
@@ -93,12 +104,22 @@ public class AdminChapterController {
 
         Double chapterNumber = Double.parseDouble(payload.get("chapterNumber").toString());
         String title = (String) payload.get("title");
-        Integer accessType = (Integer) payload.get("accessType");
+        Integer accessType = payload.get("accessType") != null ? Integer.parseInt(payload.get("accessType").toString()) : 0;
+        Integer price = parsePrice(payload.get("price"));
+        if (price < 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Giá chương (point) không được âm!"));
+        }
+        if (price > 0) {
+            accessType = 2;
+        } else if (accessType == 2) {
+            accessType = 0;
+        }
         List<String> imageUrls = (List<String>) payload.get("imageUrls");
 
         chapter.setChapterNumber(java.math.BigDecimal.valueOf(chapterNumber));
         chapter.setTitle(title);
-        chapter.setAccessType(accessType != null ? accessType : 0);
+        chapter.setAccessType(accessType);
+        chapter.setPrice(price);
         chapterRepository.save(chapter);
 
         chapterImageRepository.deleteByChapterId(id);
@@ -123,5 +144,12 @@ public class AdminChapterController {
         }
         chapterRepository.deleteById(id);
         return ResponseEntity.ok(Map.of("message", "Đã xóa chương thành công!"));
+    }
+
+    private int parsePrice(Object rawPrice) {
+        if (rawPrice == null || rawPrice.toString().isBlank()) {
+            return 0;
+        }
+        return Integer.parseInt(rawPrice.toString());
     }
 }

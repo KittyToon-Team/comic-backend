@@ -80,6 +80,7 @@ public class AuthService {
                 .email(user.getEmail())
                 .role(user.getRole())
                 .avatarUrl(user.getAvatarUrl())
+                .points(user.getPoints() != null ? user.getPoints() : 0)
                 .build();
     }
 
@@ -112,6 +113,7 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole("USER"); // Always force USER role, prevent privilege escalation
         user.setIsLocked(false);
+        user.setPoints(0);
         user.setCreatedAt(LocalDateTime.now());
 
         User savedUser = userRepository.save(user);
@@ -126,6 +128,7 @@ public class AuthService {
                 .email(savedUser.getEmail())
                 .role(savedUser.getRole())
                 .avatarUrl(savedUser.getAvatarUrl())
+                .points(savedUser.getPoints() != null ? savedUser.getPoints() : 0)
                 .build();
     }
 

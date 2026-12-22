@@ -71,6 +71,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/stories/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/chapters/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/topup/packages").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
 
                 // Admin Endpoints
@@ -82,6 +83,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/favorites/**").authenticated()
                 .requestMatchers("/api/users/**").authenticated()
                 .requestMatchers("/api/reading-history/**").authenticated()
+                .requestMatchers("/api/wallet/**").authenticated()
+                .requestMatchers("/api/topup/orders", "/api/topup/orders/**").authenticated()
+                .requestMatchers("/api/topup/mock/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/chapters/*/unlock").authenticated()
 
                 // Any other requests require authentication
                 .anyRequest().authenticated()
