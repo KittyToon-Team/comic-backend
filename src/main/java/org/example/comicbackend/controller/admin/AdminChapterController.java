@@ -5,12 +5,16 @@ import org.example.comicbackend.entity.ChapterImage;
 import org.example.comicbackend.entity.Story;
 import org.example.comicbackend.repository.ChapterImageRepository;
 import org.example.comicbackend.repository.ChapterRepository;
+import org.example.comicbackend.repository.ChapterUnlockRepository;
 import org.example.comicbackend.repository.StoryRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -20,136 +24,209 @@ import java.util.*;
 @CrossOrigin(origins = {"http://localhost:5173", "http://localhost:5174", "http://localhost:5175"})
 public class AdminChapterController {
 
-    @Autowired private ChapterRepository chapterRepository;
-    @Autowired private StoryRepository storyRepository;
-    @Autowired private ChapterImageRepository chapterImageRepository;
+    private final ChapterRepository chapterRepository;
+    private final StoryRepository storyRepository;
+    private final ChapterImageRepository chapterImageRepository;
+    private final ChapterUnlockRepository chapterUnlockRepository;
+
+    public AdminChapterController(ChapterRepository chapterRepository,
+                                  StoryRepository storyRepository,
+                                  ChapterImageRepository chapterImageRepository,
+                                  ChapterUnlockRepository chapterUnlockRepository) {
+        this.chapterRepository = chapterRepository;
+        this.storyRepository = storyRepository;
+        this.chapterImageRepository = chapterImageRepository;
+        this.chapterUnlockRepository = chapterUnlockRepository;
+    }
 
     @GetMapping("/stories/{storyId}/chapters")
-    public ResponseEntity<?> getChaptersByStory(@PathVariable Integer storyId) {
-        List<Chapter> chapters = chapterRepository.findByStory_IdOrderByChapterNumberDesc(storyId);
-        return ResponseEntity.ok(chapters);
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getChaptersByStory(@PathVariable Integer storyId) {
+        if (!storyRepository.existsById(storyId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy truyện.");
+        }
+
+        return chapterRepository.findByStory_IdOrderByChapterNumberDesc(storyId).stream()
+                .map(this::toAdminSummary)
+                .toList();
     }
 
     @PostMapping("/chapters")
-    @SuppressWarnings("unchecked")
-    public ResponseEntity<?> createChapter(@RequestBody Map<String, Object> payload) {
-        Integer storyId = (Integer) payload.get("storyId");
-        Double chapterNumber = Double.parseDouble(payload.get("chapterNumber").toString());
-        String title = (String) payload.get("title");
-        Integer accessType = payload.get("accessType") != null ? Integer.parseInt(payload.get("accessType").toString()) : 0;
-        Integer price = parsePrice(payload.get("price"));
-        if (price < 0) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Giá chương (point) không được âm!"));
-        }
-        if (price > 0) {
-            accessType = 2;
-        } else if (accessType == 2) {
-            accessType = 0;
-        }
-        List<String> imageUrls = (List<String>) payload.get("imageUrls");
+    @Transactional
+    public ResponseEntity<Map<String, Object>> createChapter(@RequestBody Map<String, Object> payload) {
+        Integer storyId = readInteger(payload, "storyId");
+        BigDecimal chapterNumber = readChapterNumber(payload);
+        Integer price = readPrice(payload);
+        Integer accessType = normalizeAccessType(readInteger(payload, "accessType"), price);
+        String title = Objects.toString(payload.get("title"), null);
+        List<String> imageUrls = readImageUrls(payload);
 
-        if (chapterRepository.existsByStory_IdAndChapterNumber(storyId, java.math.BigDecimal.valueOf(chapterNumber))) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Chương số " + chapterNumber + " đã tồn tại trong bộ truyện này!"));
+        if (storyId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn truyện.");
+        }
+        if (!storyRepository.existsById(storyId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy truyện.");
+        }
+        if (chapterRepository.existsByStory_IdAndChapterNumber(storyId, chapterNumber)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Số chương này đã tồn tại trong truyện.");
         }
 
-        Story story = storyRepository.findById(storyId).orElseThrow(() -> new RuntimeException("Không tìm thấy truyện"));
+        Story story = storyRepository.findById(storyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy truyện."));
 
         Chapter chapter = new Chapter();
         chapter.setStory(story);
-        chapter.setChapterNumber(java.math.BigDecimal.valueOf(chapterNumber));
+        chapter.setChapterNumber(chapterNumber);
         chapter.setTitle(title);
         chapter.setAccessType(accessType);
         chapter.setPrice(price);
         chapter.setViewCount(0);
         chapter.setCreatedAt(LocalDateTime.now());
-        Chapter savedChapter = chapterRepository.save(chapter);
 
-        if (imageUrls != null) {
-            for (int i = 0; i < imageUrls.size(); i++) {
-                ChapterImage img = new ChapterImage();
-                img.setChapter(savedChapter);
-                img.setImageUrl(imageUrls.get(i));
-                img.setImageOrder(i + 1);
-                chapterImageRepository.save(img);
-            }
-        }
-
-        return ResponseEntity.ok(Map.of("message", "Tạo chương mới thành công!"));
+        Chapter saved = chapterRepository.save(chapter);
+        replaceImages(saved, imageUrls);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("message", "Tạo chương mới thành công!", "id", saved.getId()));
     }
 
     @GetMapping("/chapters/{id}")
-    public ResponseEntity<?> getChapterById(@PathVariable Integer id) {
+    @Transactional(readOnly = true)
+    public Map<String, Object> getChapterById(@PathVariable Integer id) {
         Chapter chapter = chapterRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy chương truyện"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương truyện."));
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", chapter.getId());
-        result.put("chapterNumber", chapter.getChapterNumber());
-        result.put("title", chapter.getTitle());
-        result.put("accessType", chapter.getAccessType());
-        result.put("price", chapter.getPrice() != null ? chapter.getPrice() : 0);
+        Map<String, Object> result = toAdminSummary(chapter);
         result.put("story", Map.of("id", chapter.getStory().getId()));
-
-        List<ChapterImage> images = chapterImageRepository.findByChapterIdOrderByImageOrderAsc(id);
-        result.put("images", images);
-
-        return ResponseEntity.ok(result);
+        result.put("images", chapterImageRepository.findByChapterIdOrderByImageOrderAsc(id).stream()
+                .map(image -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", image.getId());
+                    item.put("imageUrl", image.getImageUrl());
+                    item.put("imageOrder", image.getImageOrder());
+                    return item;
+                }).toList());
+        return result;
     }
 
     @PutMapping("/chapters/{id}")
-    @SuppressWarnings("unchecked")
-    public ResponseEntity<?> updateChapter(@PathVariable Integer id, @RequestBody Map<String, Object> payload) {
+    @Transactional
+    public Map<String, Object> updateChapter(@PathVariable Integer id, @RequestBody Map<String, Object> payload) {
         Chapter chapter = chapterRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy chương để cập nhật"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương để cập nhật."));
 
-        Double chapterNumber = Double.parseDouble(payload.get("chapterNumber").toString());
-        String title = (String) payload.get("title");
-        Integer accessType = payload.get("accessType") != null ? Integer.parseInt(payload.get("accessType").toString()) : 0;
-        Integer price = parsePrice(payload.get("price"));
-        if (price < 0) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Giá chương (point) không được âm!"));
-        }
-        if (price > 0) {
-            accessType = 2;
-        } else if (accessType == 2) {
-            accessType = 0;
-        }
-        List<String> imageUrls = (List<String>) payload.get("imageUrls");
+        BigDecimal chapterNumber = readChapterNumber(payload);
+        Integer price = readPrice(payload);
+        Integer accessType = normalizeAccessType(readInteger(payload, "accessType"), price);
 
-        chapter.setChapterNumber(java.math.BigDecimal.valueOf(chapterNumber));
-        chapter.setTitle(title);
+        if (chapterRepository.existsByStory_IdAndChapterNumberAndIdNot(
+                chapter.getStory().getId(), chapterNumber, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Số chương này đã được sử dụng trong truyện.");
+        }
+
+        chapter.setChapterNumber(chapterNumber);
+        chapter.setTitle(Objects.toString(payload.get("title"), null));
         chapter.setAccessType(accessType);
         chapter.setPrice(price);
         chapterRepository.save(chapter);
 
-        chapterImageRepository.deleteByChapterId(id);
-
-        if (imageUrls != null) {
-            for (int i = 0; i < imageUrls.size(); i++) {
-                ChapterImage img = new ChapterImage();
-                img.setChapter(chapter);
-                img.setImageUrl(imageUrls.get(i));
-                img.setImageOrder(i + 1);
-                chapterImageRepository.save(img);
-            }
+        if (payload.containsKey("imageUrls")) {
+            replaceImages(chapter, readImageUrls(payload));
         }
 
-        return ResponseEntity.ok(Map.of("message", "Cập nhật chương thành công!"));
+        return Map.of("message", "Cập nhật chương thành công!");
     }
 
     @DeleteMapping("/chapters/{id}")
-    public ResponseEntity<?> deleteChapter(@PathVariable Integer id) {
-        if (!chapterRepository.existsById(id)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Không tìm thấy chương để xóa"));
+    @Transactional
+    public ResponseEntity<Map<String, Object>> deleteChapter(@PathVariable Integer id) {
+        Chapter chapter = chapterRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương để xóa."));
+
+        if (chapterUnlockRepository.existsByChapter_Id(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Không thể xóa chương đã có người mở khóa. Hãy chuyển chương sang trạng thái không công khai thay vì xóa để giữ lịch sử giao dịch."
+            );
         }
-        chapterRepository.deleteById(id);
+
+        chapterRepository.delete(chapter);
         return ResponseEntity.ok(Map.of("message", "Đã xóa chương thành công!"));
     }
 
-    private int parsePrice(Object rawPrice) {
-        if (rawPrice == null || rawPrice.toString().isBlank()) {
-            return 0;
+    private Map<String, Object> toAdminSummary(Chapter chapter) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", chapter.getId());
+        item.put("chapterNumber", chapter.getChapterNumber());
+        item.put("title", chapter.getTitle());
+        item.put("accessType", chapter.getAccessType() != null ? chapter.getAccessType() : 0);
+        item.put("price", chapter.getPrice() != null ? chapter.getPrice() : 0);
+        item.put("viewCount", chapter.getViewCount() != null ? chapter.getViewCount() : 0);
+        item.put("createdAt", chapter.getCreatedAt());
+        return item;
+    }
+
+    private void replaceImages(Chapter chapter, List<String> imageUrls) {
+        chapterImageRepository.deleteByChapterId(chapter.getId());
+        for (int i = 0; i < imageUrls.size(); i++) {
+            ChapterImage image = new ChapterImage();
+            image.setChapter(chapter);
+            image.setImageUrl(imageUrls.get(i));
+            image.setImageOrder(i + 1);
+            chapterImageRepository.save(image);
         }
-        return Integer.parseInt(rawPrice.toString());
+    }
+
+    private Integer readInteger(Map<String, Object> payload, String key) {
+        Object value = payload.get(key);
+        if (value == null) return null;
+        try {
+            return value instanceof Number number ? number.intValue() : Integer.valueOf(value.toString());
+        } catch (NumberFormatException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Giá trị " + key + " không hợp lệ.");
+        }
+    }
+
+    private BigDecimal readChapterNumber(Map<String, Object> payload) {
+        Object raw = payload.get("chapterNumber");
+        try {
+            BigDecimal number = new BigDecimal(Objects.toString(raw, ""));
+            if (number.compareTo(BigDecimal.ZERO) <= 0) throw new NumberFormatException();
+            return number.stripTrailingZeros();
+        } catch (NumberFormatException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số chương phải lớn hơn 0.");
+        }
+    }
+
+    private Integer readPrice(Map<String, Object> payload) {
+        Object raw = payload.get("price");
+        try {
+            int price = raw == null ? 0 : new BigDecimal(raw.toString()).intValueExact();
+            if (price < 0) throw new ArithmeticException();
+            return price;
+        } catch (NumberFormatException | ArithmeticException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Giá point phải là số nguyên không âm.");
+        }
+    }
+
+    private Integer normalizeAccessType(Integer accessType, Integer price) {
+        if (price != null && price > 0) return 2;
+        if (accessType == null || accessType < 0 || accessType > 2) return 0;
+        return accessType == 2 ? 0 : accessType;
+    }
+
+    private List<String> readImageUrls(Map<String, Object> payload) {
+        Object raw = payload.get("imageUrls");
+        if (raw == null) return List.of();
+        if (!(raw instanceof List<?> values)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh sách ảnh không hợp lệ.");
+        }
+        List<String> urls = new ArrayList<>();
+        for (Object value : values) {
+            if (value == null || value.toString().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Đường dẫn ảnh không được để trống.");
+            }
+            urls.add(value.toString().trim());
+        }
+        return urls;
     }
 }
