@@ -9,5 +9,7 @@ public interface ChapterUnlockRepository extends JpaRepository<ChapterUnlock, In
 
     boolean existsByUser_IdAndChapter_Id(Integer userId, Integer chapterId);
 
+    boolean existsByChapter_Id(Integer chapterId);
+
     List<ChapterUnlock> findByUser_IdAndChapter_Story_Id(Integer userId, Integer storyId);
 }
