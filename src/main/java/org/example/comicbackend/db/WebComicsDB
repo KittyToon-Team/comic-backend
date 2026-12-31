@@ -132,14 +132,12 @@ GO
 -- DỮ LIỆU MẪU (SEED DATA)
 -- =========================================================================
 
--- Thêm Users (Mật khẩu mặc định là '123' cho tất cả)
--- Chú ý: Ở hệ thống thực, password này đã bị mã hóa BCrypt.
--- Do backend bạn có hỗ trợ check plaintext dự phòng nên tạm thời để '123' vẫn đăng nhập được,
--- khi đăng nhập nó sẽ tự mã hóa lại.
+-- Thêm Users (CHỈ DÙNG KHI PHÁT TRIỂN: mật khẩu của cả 3 tài khoản là 'Dev@12345', lưu dạng BCrypt)
+-- Không dùng dữ liệu mẫu này trên server thật.
 INSERT INTO Users (username, display_name, password, email, role, is_locked) VALUES
-('admin', N'Quản trị viên', '123', 'admin@webtruyen.com', 'ADMIN', 0),
-('docgia1', N'Độc giả 1', '123', 'docgia1@gmail.com', 'USER', 0),
-('banned_user', N'Kẻ phá hoại', '123', 'banned@gmail.com', 'USER', 1);
+('admin', N'Quản trị viên', '$2a$10$DTqW87dzFleziinFuDp0D.nJQUvf8efMKxaUbBr9ROsIaAgK32mIa', 'admin@webtruyen.com', 'ADMIN', 0),
+('docgia1', N'Độc giả 1', '$2a$10$DTqW87dzFleziinFuDp0D.nJQUvf8efMKxaUbBr9ROsIaAgK32mIa', 'docgia1@gmail.com', 'USER', 0),
+('banned_user', N'Kẻ phá hoại', '$2a$10$DTqW87dzFleziinFuDp0D.nJQUvf8efMKxaUbBr9ROsIaAgK32mIa', 'banned@gmail.com', 'USER', 1);
 GO
 
 -- Thêm Thể loại

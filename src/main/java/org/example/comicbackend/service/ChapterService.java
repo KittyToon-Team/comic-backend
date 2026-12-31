@@ -52,7 +52,7 @@ public class ChapterService {
     @Transactional(readOnly = true)
     public List<ChapterSummaryResponse> getChaptersByStory(Integer storyId) {
         Optional<Story> story = storyRepository.findById(storyId);
-        if (story.isEmpty()) {
+        if (story.isEmpty() || (story.get().isHidden() && !SecurityUtils.isAdmin())) {
             return List.of();
         }
 
@@ -94,6 +94,10 @@ public class ChapterService {
 
         Optional<Integer> currentUserIdOpt = SecurityUtils.getCurrentUserId();
         boolean isAdmin = SecurityUtils.isAdmin();
+
+        if (chapter.getStory().isHidden() && !isAdmin) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương truyện");
+        }
 
         int accessType = chapter.getAccessType() != null ? chapter.getAccessType() : ACCESS_PUBLIC;
         int price = chapter.getPrice() != null ? chapter.getPrice() : 0;

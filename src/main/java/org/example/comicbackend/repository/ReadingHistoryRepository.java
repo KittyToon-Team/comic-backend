@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ReadingHistoryRepository extends JpaRepository<ReadingHistory, Integer> {
-    Optional<ReadingHistory> findByUserIdAndStoryId(Integer userId, Integer storyId);
+    Optional<ReadingHistory> findFirstByUserIdAndStoryIdOrderByLastReadAtDesc(Integer userId, Integer storyId);
 
     List<ReadingHistory> findByUserOrderByLastReadAtDesc(User user);
 }

@@ -1,0 +1,7 @@
+# Copy thành application-local.properties (cùng thư mục với pom.xml) rồi điền giá trị.
+# File đó đã nằm trong .gitignore, KHÔNG commit.
+spring.datasource.password=
+# Chuỗi ngẫu nhiên, tối thiểu 32 ký tự
+jwt.secret=
+# true = cho phép nạp point giả khi phát triển
+payment.mock.enabled=true

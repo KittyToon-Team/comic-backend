@@ -29,15 +29,7 @@ public class StoryController {
     }
 
     private boolean isStoryVisible(Story story) {
-        if (story.getCategories() == null || story.getCategories().isEmpty()) {
-            return true;
-        }
-        for (Category cat : story.getCategories()) {
-            if (Boolean.TRUE.equals(cat.getIsHidden())) {
-                return false;
-            }
-        }
-        return true;
+        return !story.isHidden() || org.example.comicbackend.security.SecurityUtils.isAdmin();
     }
 
     @GetMapping("/stories")
