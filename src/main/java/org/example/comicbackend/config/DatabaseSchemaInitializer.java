@@ -127,6 +127,20 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                     CONSTRAINT FK_chapter_unlocks_chapters FOREIGN KEY (chapter_id) REFERENCES dbo.Chapters(id)
                 );
             END
+        // User.points is mapped by the JPA entity and selected during login.
+        // Older WebComicsDB installations may not have this column yet.
+        jdbcTemplate.execute("""
+            IF OBJECT_ID(N'dbo.Users', N'U') IS NULL
+            BEGIN
+                THROW 50001, 'Required table dbo.Users was not found in the configured database.', 1;
+            END;
+
+            IF COL_LENGTH(N'dbo.Users', N'points') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Users
+                    ADD points INT NOT NULL
+                        CONSTRAINT DF_Users_points DEFAULT (0) WITH VALUES;
+            END;
             """);
     }
 }
