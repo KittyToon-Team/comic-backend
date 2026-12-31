@@ -61,6 +61,14 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
             END
             """);
 
+        execute("""
+            IF COL_LENGTH(N'dbo.Stories', N'is_hidden') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Stories ADD is_hidden BIT NOT NULL
+                    CONSTRAINT DF_Stories_is_hidden DEFAULT (0) WITH VALUES;
+            END
+            """);
+
         createWalletTables();
     }
 

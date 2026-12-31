@@ -32,7 +32,9 @@ public class CommentController {
     @GetMapping("/stories/{storyId}/comments")
     public List<Comment> getComments(@PathVariable Integer storyId) {
         Optional<Story> story = storyRepository.findById(storyId);
-        return story.map(commentRepository::findByStoryOrderByCreatedAtDesc).orElseGet(List::of);
+        return story.filter(s -> !s.isHidden() || SecurityUtils.isAdmin())
+                .map(commentRepository::findByStoryOrderByCreatedAtDesc)
+                .orElseGet(List::of);
     }
 
     @PostMapping("/comments")
@@ -45,8 +47,12 @@ public class CommentController {
         }
 
         Optional<Story> storyOpt = storyRepository.findById(request.getStoryId());
-        if (storyOpt.isEmpty()) {
+        if (storyOpt.isEmpty() || (storyOpt.get().isHidden() && !SecurityUtils.isAdmin())) {
             return ResponseEntity.badRequest().body("Truyện không tồn tại!");
+        }
+
+        if (request.getContent().trim().length() > 1000) {
+            return ResponseEntity.badRequest().body("Bình luận tối đa 1000 ký tự!");
         }
 
         Comment comment = new Comment();

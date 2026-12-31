@@ -66,6 +66,20 @@ public class AdminStoryController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    @PutMapping("/{id}/toggle-visibility")
+    public ResponseEntity<?> toggleVisibility(@PathVariable Integer id) {
+        return storyRepository.findById(id)
+                .map(story -> {
+                    story.setHiddenByAdmin(!Boolean.TRUE.equals(story.getHiddenByAdmin()));
+                    storyRepository.save(story);
+                    boolean hidden = story.getHiddenByAdmin();
+                    return ResponseEntity.ok(java.util.Map.of(
+                            "message", hidden ? "Đã ẩn truyện." : "Đã hiển thị lại truyện.",
+                            "hiddenByAdmin", hidden));
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
         if (!storyRepository.existsById(id)) {

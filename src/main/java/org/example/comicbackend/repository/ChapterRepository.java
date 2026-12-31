@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ChapterRepository extends JpaRepository<Chapter, Integer> {
+    long countByStory_Id(Integer storyId);
+
     List<Chapter> findByStoryOrderByChapterNumberAsc(Story story);
 
     List<Chapter> findByStory_IdOrderByChapterNumberDesc(Integer storyId);

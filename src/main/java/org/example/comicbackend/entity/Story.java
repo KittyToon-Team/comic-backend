@@ -50,6 +50,10 @@ public class Story {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    /** Admin chủ động ẩn truyện này. */
+    @Column(name = "is_hidden")
+    private Boolean hiddenByAdmin = false;
+
     @JsonIgnore
     @OneToMany(mappedBy = "story", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Chapter> chapters;
@@ -74,9 +78,10 @@ public class Story {
     )
     private List<Category> categories;
 
-    /** Truyện bị ẩn khi thuộc ít nhất một thể loại đang ẩn. */
+    /** Truyện bị ẩn khi admin ẩn nó, hoặc khi thuộc một thể loại đang ẩn. */
     @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isHidden() {
-        return categories != null && categories.stream().anyMatch(c -> Boolean.TRUE.equals(c.getIsHidden()));
+        return Boolean.TRUE.equals(hiddenByAdmin)
+                || (categories != null && categories.stream().anyMatch(c -> Boolean.TRUE.equals(c.getIsHidden())));
     }
 }
