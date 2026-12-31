@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface StoryRepository extends JpaRepository<Story, Integer> {
+    boolean existsByCategories_Id(Integer categoryId);
 
     List<Story> findByAuthorContainingIgnoreCase(String author);
 
