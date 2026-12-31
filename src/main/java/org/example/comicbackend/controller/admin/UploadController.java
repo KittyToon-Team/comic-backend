@@ -23,6 +23,8 @@ import java.util.UUID;
 public class UploadController {
 
     private final String UPLOAD_DIR = "uploads/";
+    private static final java.util.Set<String> ALLOWED_EXTENSIONS =
+            java.util.Set.of(".jpg", ".jpeg", ".png", ".webp", ".gif");
 
     public UploadController() {
         File directory = new File(UPLOAD_DIR);
@@ -59,6 +61,12 @@ public class UploadController {
         String extension = "";
         if (originalFilename != null && originalFilename.contains(".")) {
             extension = originalFilename.substring(originalFilename.lastIndexOf("."));
+        }
+
+        extension = extension.toLowerCase(java.util.Locale.ROOT);
+        String contentType = file.getContentType();
+        if (!ALLOWED_EXTENSIONS.contains(extension) || contentType == null || !contentType.startsWith("image/")) {
+            throw new IOException("Chỉ chấp nhận ảnh JPG, PNG, WEBP hoặc GIF");
         }
 
         String newFilename = UUID.randomUUID().toString() + extension;
