@@ -54,13 +54,6 @@ public class AuthService {
         String dbPassword = user.getPassword();
 
         boolean isMatch = passwordEncoder.matches(rawPassword, dbPassword);
-        // Fallback for legacy plaintext passwords, auto upgrade to BCrypt
-        if (!isMatch && rawPassword.equals(dbPassword)) {
-            isMatch = true;
-            user.setPassword(passwordEncoder.encode(rawPassword));
-            userRepository.save(user);
-        }
-
         if (!isMatch) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tài khoản hoặc mật khẩu không chính xác!");
         }
