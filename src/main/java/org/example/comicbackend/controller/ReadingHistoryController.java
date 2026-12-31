@@ -17,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,7 +55,13 @@ public class ReadingHistoryController {
             return ResponseEntity.badRequest().body("Truyện hoặc Chương không tồn tại!");
         }
 
-        ReadingHistory history = new ReadingHistory();
+        if (!chapterOpt.get().getStory().getId().equals(storyOpt.get().getId())) {
+            return ResponseEntity.badRequest().body("Chương không thuộc truyện này!");
+        }
+
+        ReadingHistory history = readingHistoryRepository
+                .findFirstByUserIdAndStoryIdOrderByLastReadAtDesc(currentUser.getId(), storyOpt.get().getId())
+                .orElseGet(ReadingHistory::new);
         history.setUser(currentUser);
         history.setStory(storyOpt.get());
         history.setLastChapter(chapterOpt.get());
@@ -77,7 +85,10 @@ public class ReadingHistoryController {
             return ResponseEntity.badRequest().body("Người dùng không tồn tại!");
         }
 
+        Set<Integer> seenStoryIds = new HashSet<>();
         List<Map<String, Object>> result = readingHistoryRepository.findByUserOrderByLastReadAtDesc(targetUser.get()).stream()
+                // Dữ liệu cũ có thể bị trùng: chỉ giữ bản mới nhất của mỗi truyện
+                .filter(h -> h.getStory() == null || seenStoryIds.add(h.getStory().getId()))
                 .map(history -> {
                     Map<String, Object> map = new HashMap<>();
                     map.put("id", history.getId());

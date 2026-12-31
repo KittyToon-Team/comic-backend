@@ -73,4 +73,10 @@ public class Story {
             inverseJoinColumns = @JoinColumn(name = "category_id")
     )
     private List<Category> categories;
+
+    /** Truyện bị ẩn khi thuộc ít nhất một thể loại đang ẩn. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isHidden() {
+        return categories != null && categories.stream().anyMatch(c -> Boolean.TRUE.equals(c.getIsHidden()));
+    }
 }

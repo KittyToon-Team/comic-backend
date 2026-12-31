@@ -212,6 +212,11 @@ public class WalletService {
         Chapter chapter = chapterRepository.findById(chapterId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương truyện."));
 
+        // Không cho mua chương của truyện đang bị ẩn
+        if (!isAdmin && chapter.getStory() != null && chapter.getStory().isHidden()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chương truyện.");
+        }
+
         int price = chapter.getPrice() != null ? chapter.getPrice() : 0;
         if (isAdmin || price <= 0) {
             return ChapterUnlockResponse.builder()

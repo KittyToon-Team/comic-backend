@@ -76,10 +76,10 @@ public class AdminStoryController {
     }
 
     private void applyRequest(Story story, StoryRequest request) {
-        story.setTitle(request.getTitle());
-        if (story.getSlug() == null || !story.getTitle().equals(request.getTitle())) {
+        if (story.getSlug() == null || !Objects.equals(story.getTitle(), request.getTitle())) {
             story.setSlug(toSlug(request.getTitle()));
         }
+        story.setTitle(request.getTitle());
         story.setAuthor(request.getAuthor());
         story.setDescription(request.getDescription());
         story.setCoverImageUrl(request.getCoverImageUrl());
